@@ -1,0 +1,22 @@
+﻿using System;using System.Globalization;
+class Program {
+ struct Answer{public double X;public int N;public Answer(double x,int n){X=x;N=n;}}
+ static double F(double x){return x*x*x+x-1;}
+ static double DF(double x){return 3*x*x+1;}
+ static void Check(bool ok){if(!ok)throw new Exception("Verification failed");}
+ // Гарантия бисекции относится к непрерывной функции и сохранённой смене знака.
+ static Answer Bisect(Func<double,double> f,double a,double b,double eps){Check(eps>0&&a<b);double fa=f(a),fb=f(b);if(fa==0)return new Answer(a,0);if(fb==0)return new Answer(b,0);Check(fa*fb<0);int n=0;while(b-a>eps){double m=(a+b)/2,fm=f(m);n++;if(fm==0)return new Answer(m,n);if(fa*fm<0){b=m;fb=fm;}else{a=m;fa=fm;}}return new Answer((a+b)/2,n);}
+ static Answer Iterate(Func<double,double> phi,double x,double eps,int limit=1000){for(int n=1;n<=limit;n++){double next=phi(x);if(Double.IsNaN(next)||Double.IsInfinity(next))throw new Exception("Divergence");if(Math.Abs(next-x)<eps)return new Answer(next,n);x=next;}return new Answer(x,-1);}
+ static Answer Chord(Func<double,double> f,double a,double b,double eps){double x=a,fc=f(b);for(int n=1;n<=1000;n++){double fx=f(x);Check(Math.Abs(fc-fx)>1e-15);double next=x-fx*(b-x)/(fc-fx);if(n<=3)Console.WriteLine("Хорда: n={0}, x={1:F9}, f={2:F9}, next={3:F9}",n,x,fx,next);if(Math.Abs(next-x)<eps)return new Answer(next,n);x=next;}return new Answer(x,-1);}
+ static Answer Newton(Func<double,double> f,Func<double,double> df,double x,double eps,int limit=1000,bool trace=false){for(int n=1;n<=limit;n++){double derivative=df(x);Check(Math.Abs(derivative)>1e-15);double next=x-f(x)/derivative;if(trace||n<=2)Console.WriteLine("Ньютон: n={0}, x={1:F9}, f={2:F9}, df={3:F9}, next={4:F9}",n,x,f(x),derivative,next);if(Math.Abs(next-x)<eps)return new Answer(next,n);x=next;}return new Answer(x,-1);}
+ // Хорда двигает левый конец, касательная — правый; f*f''>0 справа.
+ // Двусторонняя гарантия: a<=корень<=b, поэтому ошибка середины <=(b-a)/2.
+ static Answer Combined(Func<double,double> f,Func<double,double> df,double a,double b,double eps){int n=0;while((b-a)/2>eps&&n<1000){a-=f(a)*(b-a)/(f(b)-f(a));b-=f(b)/df(b);n++;Check(f(a)*f(b)<=1e-24&&a<=b);Console.WriteLine("Комбинированный {0}: [{1:F12};{2:F12}], середина={3:F12}, half={4:E5}",n,a,b,(a+b)/2,(b-a)/2);}return new Answer((a+b)/2,n);}
+ static void Main(){Console.OutputEncoding=new System.Text.UTF8Encoding(false);CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
+ Console.WriteLine("## ПР3: пять методов для x³+x−1=0, eps=1e-6");Answer b=Bisect(F,.5,1,1e-6),it=Iterate(x=>1/(1+x*x),.5,1e-6),ch=Chord(F,.5,1,1e-6),nt=Newton(F,DF,1,1e-6),co=Combined(F,DF,.5,1,1e-6);Console.WriteLine("|method|root|steps|residual|\n|---|---|---|---|");Answer[] all={b,it,ch,nt,co};string[] names={"bisect","iteration x0=.5","chord","Newton","combined"};for(int i=0;i<all.Length;i++){Console.WriteLine("|{0}|{1:F10}|{2}|{3:E5}|",names[i],all[i].X,all[i].N,Math.Abs(F(all[i].X)));Check(Math.Abs(F(all[i].X))<5e-6);}Check(b.N==19&&ch.N==10&&nt.N==5&&co.N==4);
+ // При критерии ширина<1e-6 отрезок длины .5 требует 19 шагов, не 18 из сводной таблицы условия.
+ Console.WriteLine("Бисекция предсказуема, но линейна по двоичным разрядам. Итерации зависят от наклона phi и старта. Хорда с неподвижным концом использует значения f и выпуклость. Касательная использует производную и даёт квадратичную сходимость. Комбинированный тратит больше вычислений за шаг ради двусторонней гарантии. Числа считаются фактически: бисекция от .5 до 1 по критерию ширины даёт 19, а не 18. Число итераций также зависит от старта, который здесь явно .5.");
+ Console.WriteLine("## Цикл Ньютона, x³−2x+2, x0=0, лимит 10");Answer cyc=Newton(x=>x*x*x-2*x+2,x=>3*x*x-2,0,1e-6,10,true);Check(cyc.N==-1&&cyc.X==0);Console.WriteLine("0→1→0: цикл, сходимости нет, достигнут лимит. Правильная формула не компенсирует неудачный старт.");
+ Console.WriteLine("## Локализация и три ручных шага: x³+x−3");Func<double,double> g=x=>x*x*x+x-3;for(int i=0;i<=4;i++){double x=i*.5;Console.WriteLine("x={0:F1}; f={1:F4}",x,g(x));}double a=1,z=1.5;Check(g(a)*g(z)<0);for(int k=1;k<=3;k++){double m=(a+z)/2;Console.WriteLine("{0}: a={1:F6},m={2:F6},b={3:F6},f(m)={4:F6}",k,a,m,z,g(m));if(g(a)*g(m)<0)z=m;else a=m;}Console.WriteLine("Итог [{0};{1}], середина={2}, f(mid)={3:F8}",a,z,(a+z)/2,g((a+z)/2));Check(a==1.1875&&z==1.25);Console.WriteLine("Для [1,1.5] до ширины .01: {0} шагов; до 1e-6: {1}. Производная 3x²+1>0, корень единственный.",Bisect(g,1,1.5,.01).N,Bisect(g,1,1.5,1e-6).N);
+ }
+}
