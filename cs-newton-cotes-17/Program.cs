@@ -1,0 +1,18 @@
+﻿using System;using System.Globalization;using System.Linq;
+class Program {
+ static void Check(bool ok){if(!ok)throw new Exception("Verification failed");}
+ static void Near(double a,double b,double eps=1e-8){Check(Math.Abs(a-b)<eps);}
+ static void Print(double[] a){Console.WriteLine(String.Join("; ",a.Select(x=>x.ToString("F8")).ToArray()));}
+
+ static void Grid(int n){if(n<1)throw new ArgumentException("n must be positive");}
+ // Средние и трапеции: O(h²); левые/правые: O(h), на убывающей f левые выше, правые ниже.
+ static double MidRect(Func<double,double> f,double a,double b,int n){Grid(n);double h=(b-a)/n,s=0;for(int i=0;i<n;i++)s+=f(a+(i+.5)*h);return s*h;}
+ static double Trapeze(Func<double,double> f,double a,double b,int n){Grid(n);double h=(b-a)/n,s=(f(a)+f(b))/2;for(int i=1;i<n;i++)s+=f(a+i*h);return s*h;}
+ // Симпсон O(h^4), точен для всех полиномов степени <=3, включая x³.
+ static double Simpson(Func<double,double> f,double a,double b,int n){Grid(n);if(n%2!=0)throw new ArgumentException("Simpson needs even n");double h=(b-a)/n,s=f(a)+f(b);for(int i=1;i<n;i++)s+=f(a+i*h)*(i%2==0?2:4);return s*h/3;}
+ static double LeftRect(Func<double,double> f,double a,double b,int n){Grid(n);double h=(b-a)/n,s=0;for(int i=0;i<n;i++)s+=f(a+i*h);return s*h;}
+ static double RightRect(Func<double,double> f,double a,double b,int n){Grid(n);double h=(b-a)/n,s=0;for(int i=1;i<=n;i++)s+=f(a+i*h);return s*h;}
+ static void RunQuad(){Func<double,double> f=x=>4/(1+x*x);Console.WriteLine("|method|pi n=10|error|\n|---|---|---|");foreach(var pair in new[]{new {Name="MidRect",F=(Func<Func<double,double>,double,double,int,double>)MidRect},new{Name="Trapeze",F=(Func<Func<double,double>,double,double,int,double>)Trapeze},new{Name="Simpson",F=(Func<Func<double,double>,double,double,int,double>)Simpson},new{Name="LeftRect",F=(Func<Func<double,double>,double,double,int,double>)LeftRect},new{Name="RightRect",F=(Func<Func<double,double>,double,double,int,double>)RightRect}}){double v=pair.F(f,0,1,10);Console.WriteLine("|{0}|{1:F12}|{2:E8}|",pair.Name,v,Math.Abs(v-Math.PI));}
+ Func<double,double> cube=x=>x*x*x;Console.WriteLine("Куб n=2: Mid {0:F8}, Trap {1:F8}, Simpson {2:F8}, контроль <1e-12: {3}",MidRect(cube,0,1,2),Trapeze(cube,0,1,2),Simpson(cube,0,1,2),Math.Abs(Simpson(cube,0,1,2)-.25)<1e-12);Near(MidRect(cube,0,1,2),.21875);Near(Trapeze(cube,0,1,2),.3125);Near(Simpson(cube,0,1,2),.25);bool odd=false;try{Simpson(f,0,1,3);}catch(ArgumentException){odd=true;}Check(odd);
+ Func<double,double> bell=x=>Math.Exp(-x*x);const double exact=.7468241328124270254;double pt=0,ps=0;Console.WriteLine("|n|Trap|error|drop|Simpson|error|drop|\n|---|---|---|---|---|---|---|");foreach(int n in new[]{10,20,40,80,160}){double t=Trapeze(bell,0,1,n),s=Simpson(bell,0,1,n),et=Math.Abs(t-exact),es=Math.Abs(s-exact);Console.WriteLine("|{0}|{1:F12}|{2:E8}|{3:F4}|{4:F12}|{5:E8}|{6:F4}|",n,t,et,pt==0?0:pt/et,s,es,ps==0?0:ps/es);pt=et;ps=es;}int nt=2,ns=2;while(Math.Abs(Trapeze(bell,0,1,nt)-exact)>=1e-6)nt++;while(Math.Abs(Simpson(bell,0,1,ns)-exact)>=1e-6)ns+=2;Console.WriteLine("Минимум: трапеции n={0}, I={1:F12}; Симпсон n={2}, I={3:F12}; вызовы {4}/{5}, экономия {6:F3} раза.",nt,Trapeze(bell,0,1,nt),ns,Simpson(bell,0,1,ns),nt+1,ns+1,(nt+1.0)/(ns+1));Check(nt==248&&ns==10);Console.WriteLine("Ошибка считается от значения 0.746824132812427, чтобы округление 0.746824133 не портило малые ошибки. Фраза условия про одинаковые точки трёх методов неточна: средние берут середины, трапеции и Симпсон — узлы. Отношение ошибок трапеций и средних лишь асимптотически 2, не строго ровно 2 на конечной сетке.");}
+static void Main(){Console.OutputEncoding=new System.Text.UTF8Encoding(false);CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;RunQuad();}}
